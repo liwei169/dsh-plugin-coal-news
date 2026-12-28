@@ -88,7 +88,12 @@ export function createStore({ now = () => Date.now(), maxItems = 1200 } = {}) {
       let added = 0;
       for (const row of rows) {
         const id = newsId(row.url);
-        if (items.has(id)) continue;
+        const existing = items.get(id);
+        if (existing !== undefined) {
+          // A body scan can flag an article that was first stored without it.
+          if (row.ai === true) existing.ai = true;
+          continue;
+        }
         items.set(id, {
           id,
           title: row.title,
@@ -98,6 +103,7 @@ export function createStore({ now = () => Date.now(), maxItems = 1200 } = {}) {
           category: row.category ?? state.category,
           publishedAt: row.publishedAt ?? null,
           fetchedAt: at,
+          ...row.ai === true ? { ai: true } : {},
         });
         added += 1;
       }
@@ -141,7 +147,9 @@ export function createStore({ now = () => Date.now(), maxItems = 1200 } = {}) {
       const sinceMs = since === undefined ? Number.NaN : Date.parse(since);
       const wanted = Array.isArray(categories) && categories.length > 0 ? new Set(categories) : undefined;
       const rows = [...items.values()]
-        .filter((item) => wanted === undefined || wanted.has(item.category))
+        .filter((item) => wanted === undefined
+          || wanted.has(item.category)
+          || (wanted.has('ai') && item.ai === true))
         .filter((item) => !Number.isFinite(sinceMs) || stamp(item, now()) > sinceMs)
         .sort((a, b) => stamp(b, now()) - stamp(a, now()))
         .slice(0, Math.max(1, Math.min(500, limit)));

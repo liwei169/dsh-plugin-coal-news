@@ -12,7 +12,8 @@ import { filterFresh } from './src/fresh.js';
 import { fetchText } from './src/http.js';
 import { parseListPage } from './src/parse.js';
 import { fetchQuotes } from './src/quotes.js';
-import { AI_POLICIES } from './src/ai-policies.js';
+import { getAiPolicies } from './src/ai-policies.js';
+import { hasAiEvidence, htmlToText } from './src/ai-scan.js';
 import { DEFAULT_MAX_AGE_DAYS, QUOTE_INTERVAL_MS, SOURCES } from './src/sources.js';
 
 /** Logical channel the browser posts to; also the source of the route path. */
@@ -36,9 +37,27 @@ export function apply(ctx) {
 
   const timers = new Set();
   const inflight = new Map();
+  const aiScanCache = new Map();
   let quotesInflight = null;
   let disposed = false;
   let firstLoad;
+
+  /**
+   * Whether an article body mentions AI. Results are cached per URL so a
+   * notice is downloaded once, not on every scheduled refresh.
+   */
+  const scanArticleForAi = async (url) => {
+    if (aiScanCache.has(url)) return aiScanCache.get(url);
+    try {
+      const page = await fetchText(url, { timeoutMs: 9000 });
+      const result = hasAiEvidence(htmlToText(page.text));
+      if (aiScanCache.size > 500) aiScanCache.clear();
+      aiScanCache.set(url, result);
+      return result;
+    } catch {
+      return false;
+    }
+  };
 
   const later = (fn, delay) => {
     const timer = setTimeout(() => {
@@ -90,10 +109,35 @@ export function apply(ctx) {
         const fresh = filterFresh(parsed, {
           maxAgeDays: definition.maxAgeDays ?? DEFAULT_MAX_AGE_DAYS,
         }).filter((row) => definition.requireDate !== true || row.publishedAt !== undefined);
-        return store.ingest(definition.id, fresh.map((row) => ({
+        const classified = fresh.map((row) => ({
+          row,
+          category: classify(row.title, definition.category),
+        }));
+        // A generic notice (关于印发《…规划》的通知) can carry AI requirements in
+        // its body. Flag those for the AI tab while keeping their own category.
+        const aiFlagged = new Map();
+        if (definition.scanAi === true) {
+          const nowMs = Date.now();
+          const scanDays = definition.scanDays ?? 60;
+          const candidates = classified
+            .filter(({ row, category }) => category !== 'ai'
+              && row.publishedAt !== undefined
+              && nowMs - Date.parse(row.publishedAt) <= scanDays * 86_400_000)
+            .sort((a, b) => Date.parse(b.row.publishedAt) - Date.parse(a.row.publishedAt))
+            .slice(0, definition.maxScan ?? 12);
+          const queue = candidates.map((candidate) => candidate.row.url);
+          const worker = async () => {
+            for (let url = queue.shift(); url !== undefined; url = queue.shift()) {
+              if (await scanArticleForAi(url)) aiFlagged.set(url, true);
+            }
+          };
+          await Promise.all(Array.from({ length: Math.min(3, queue.length) }, () => worker()));
+        }
+        return store.ingest(definition.id, classified.map(({ row, category }) => ({
           ...row,
           source: definition.name,
-          category: classify(row.title, definition.category),
+          category,
+          ...(category === 'ai' || aiFlagged.get(row.url) === true ? { ai: true } : {}),
         })));
       } catch (error) {
         store.fail(definition.id, describe(error));
@@ -168,7 +212,7 @@ export function apply(ctx) {
     switch (endpoint) {
       case 'feed': {
         await awaitFirstLoad(payload?.wait === false ? 0 : FIRST_LOAD_WAIT_MS);
-        return { ok: true, value: { ...store.feed(payload ?? {}), aiPolicies: AI_POLICIES } };
+        return { ok: true, value: { ...store.feed(payload ?? {}), aiPolicies: getAiPolicies() } };
       }
       case 'quotes': {
         await awaitFirstLoad(QUOTES_WAIT_MS);

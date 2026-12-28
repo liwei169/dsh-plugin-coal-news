@@ -119,6 +119,29 @@ test('quotes snapshot survives a failed refresh', () => {
   assert.equal(snapshot.quotes.length, 1);
 });
 
+test('an AI-flagged policy appears in both its own category and the AI feed', () => {
+  const clock = fakeClock('2026-12-28T10:00:00+08:00');
+  const store = createStore({ now: clock.now });
+  store.register(SOURCE);
+  store.ingest('s1', [
+    row('关于印发矿山安全十五五规划的通知', 'https://a/plan', { category: 'policy', ai: true, publishedAt: '2026-12-23T00:00:00+08:00' }),
+    row('普通煤矿事故通报', 'https://a/other', { category: 'safety', publishedAt: '2026-12-24T00:00:00+08:00' }),
+  ]);
+  assert.deepEqual(store.feed({ categories: ['policy'] }).items.map((i) => i.title), ['关于印发矿山安全十五五规划的通知']);
+  assert.deepEqual(store.feed({ categories: ['ai'] }).items.map((i) => i.title), ['关于印发矿山安全十五五规划的通知']);
+  assert.equal(store.feed().items.length, 2);
+});
+
+test('re-ingesting an item with ai: true updates the stored flag', () => {
+  const clock = fakeClock('2026-12-28T10:00:00+08:00');
+  const store = createStore({ now: clock.now });
+  store.register(SOURCE);
+  store.ingest('s1', [row('某规划通知', 'https://a/plan', { category: 'policy' })]);
+  assert.equal(store.feed({ categories: ['ai'] }).items.length, 0);
+  store.ingest('s1', [row('某规划通知', 'https://a/plan', { category: 'policy', ai: true })]);
+  assert.equal(store.feed({ categories: ['ai'] }).items.length, 1);
+});
+
 test('status lists every registered source', () => {
   const clock = fakeClock();
   const store = createStore({ now: clock.now });

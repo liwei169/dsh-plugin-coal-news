@@ -38,6 +38,9 @@ export const SOURCES = [
     maxAgeDays: 60,
     pages: 1,
     pageUrl: trsPage,
+    scanAi: true,
+    scanDays: 60,
+    maxScan: 8,
   },
   {
     id: 'chinamine-notice',
@@ -50,6 +53,9 @@ export const SOURCES = [
     maxAgeDays: 90,
     pages: 1,
     pageUrl: trsPage,
+    scanAi: true,
+    scanDays: 60,
+    maxScan: 14,
   },
   {
     id: 'nea-policy',
@@ -61,6 +67,9 @@ export const SOURCES = [
     titleFilter: /煤/,
     titleExclude: /帮扶|会见|调研|座谈|党建|理论学习|人事|招聘|任免/,
     maxAgeDays: 60,
+    scanAi: true,
+    scanDays: 60,
+    maxScan: 8,
   },
   {
     id: 'ccoalnews',
@@ -183,6 +192,9 @@ export const SOURCES = [
     linkPattern: /\/t\d{8}_\d+\.s?html$/,
     titleFilter: /煤|矿/,
     maxAgeDays: 90,
+    scanAi: true,
+    scanDays: 60,
+    maxScan: 8,
   },
   {
     id: 'shaanxi-gov',
@@ -213,6 +225,9 @@ export const SOURCES = [
     linkPattern: /\/t\d{8}_\d+\.html$/,
     titleFilter: /煤|矿/,
     maxAgeDays: 180,
+    scanAi: true,
+    scanDays: 60,
+    maxScan: 6,
   },
   {
     id: 'shaanxi-yjt-notice2',
@@ -233,6 +248,9 @@ export const SOURCES = [
     linkPattern: /\/t\d{8}_\d+\.html$/,
     titleFilter: /煤|矿/,
     maxAgeDays: 180,
+    scanAi: true,
+    scanDays: 60,
+    maxScan: 6,
   },
   {
     id: 'nx-bureau',
