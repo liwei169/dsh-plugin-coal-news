@@ -12,6 +12,7 @@ import { filterFresh } from './src/fresh.js';
 import { fetchText } from './src/http.js';
 import { parseListPage } from './src/parse.js';
 import { fetchQuotes } from './src/quotes.js';
+import { AI_POLICIES } from './src/ai-policies.js';
 import { DEFAULT_MAX_AGE_DAYS, QUOTE_INTERVAL_MS, SOURCES } from './src/sources.js';
 
 /** Logical channel the browser posts to; also the source of the route path. */
@@ -167,7 +168,7 @@ export function apply(ctx) {
     switch (endpoint) {
       case 'feed': {
         await awaitFirstLoad(payload?.wait === false ? 0 : FIRST_LOAD_WAIT_MS);
-        return { ok: true, value: store.feed(payload ?? {}) };
+        return { ok: true, value: { ...store.feed(payload ?? {}), aiPolicies: AI_POLICIES } };
       }
       case 'quotes': {
         await awaitFirstLoad(QUOTES_WAIT_MS);

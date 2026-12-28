@@ -288,6 +288,17 @@ export const SOURCES = [
     maxAgeDays: 180,
     requireDate: true,
   },
+  {
+    id: 'nea-tech',
+    name: '国家能源局·科技司',
+    url: 'https://www.nea.gov.cn/sjzz/kjs/index.htm',
+    category: 'ai',
+    intervalMs: 30 * 60_000,
+    linkPattern: /\/\d{8}\/[0-9a-zA-Z]+\/c\.html$/,
+    titleFilter: /人工智能|AI|大模型|算力|数字化|智能化|智能|机器人|煤炭|煤矿|矿山/,
+    titleExclude: /招聘|任免/,
+    maxAgeDays: 420,
+  },
 ];
 
 /** How often the quote block refreshes while somebody is looking at it. */

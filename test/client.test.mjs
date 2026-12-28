@@ -112,7 +112,7 @@ test('panel renders the 腾盛推荐 title, badge, tabs, and loading state', () 
   assert.ok(rendered.includes('腾盛推荐'), 'title');
   assert.ok(rendered.includes('煤矿资讯'), 'badge');
   assert.ok(rendered.includes('正在获取最新资讯…'), 'loading state');
-  for (const label of ['全部', '科技', '安全', '价格', '政策', '综合']) {
+  for (const label of ['全部', 'AI', '科技', '安全', '价格', '政策', '综合']) {
     assert.ok(rendered.includes(label), label);
   }
   assert.ok(rendered.includes('30 秒刷新'), 'refresh hint');

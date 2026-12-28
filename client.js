@@ -22,7 +22,7 @@ window.__ModuleLoader__.load({
     // Session-scoped: closing hides the panel until the Harness window is
     // reopened; a page reload keeps it hidden, a new launch clears it.
     const CLOSED_KEY = 'dsh.coal-news.closed.session.v1';
-    const CATEGORY_KEYS = ['all', 'tech', 'safety', 'price', 'policy', 'other'];
+    const CATEGORY_KEYS = ['all', 'ai', 'tech', 'safety', 'price', 'policy', 'other'];
 
     const TEXT = {
       zh: {
@@ -41,13 +41,17 @@ window.__ModuleLoader__.load({
         refreshHint: '30 秒刷新',
         dragHint: '按住标题可拖动，双击复位',
         close: '关闭',
+        aiPoliciesTitle: '国家规划与要求',
+        aiPoliciesHint: '官方原文 · 点击标题查看',
+        aiPolicyPoints: '要点',
+        aiNoNews: '暂无新的 AI 资讯',
         justNow: '刚刚',
         today: '今天',
         yesterday: '昨天',
         minutesAgo: (n) => `${n} 分钟前`,
         hoursAgo: (n) => `${n} 小时前`,
         daysAgo: (n) => `${n} 天前`,
-        categories: { all: '全部', tech: '科技', safety: '安全', price: '价格', policy: '政策', other: '综合' },
+        categories: { all: '全部', ai: 'AI', tech: '科技', safety: '安全', price: '价格', policy: '政策', other: '综合' },
       },
       en: {
         title: 'Tengsheng picks',
@@ -65,13 +69,17 @@ window.__ModuleLoader__.load({
         refreshHint: 'every 30s',
         dragHint: 'Drag the title to move, double-click to reset',
         close: 'Close',
+        aiPoliciesTitle: 'National plans',
+        aiPoliciesHint: 'Official text · click a title',
+        aiPolicyPoints: 'Key points',
+        aiNoNews: 'No new AI news',
         justNow: 'just now',
         today: 'today',
         yesterday: 'yesterday',
         minutesAgo: (n) => `${n} min ago`,
         hoursAgo: (n) => `${n} h ago`,
         daysAgo: (n) => `${n} d ago`,
-        categories: { all: 'All', tech: 'Tech', safety: 'Safety', price: 'Price', policy: 'Policy', other: 'More' },
+        categories: { all: 'All', ai: 'AI', tech: 'Tech', safety: 'Safety', price: 'Price', policy: 'Policy', other: 'More' },
       },
     };
 
@@ -177,6 +185,19 @@ window.__ModuleLoader__.load({
 .dcn-up { color: #e5484d; }
 .dcn-down { color: #2fa96b; }
 .dcn-list { flex: 1 1 auto; overflow-y: auto; padding: 2px 4px 4px; }
+.dcn-policies { padding: 4px 4px 8px; margin-bottom: 6px; border-bottom: 1px solid var(--dsw-alias-separator-secondary, rgba(128, 128, 128, 0.18)); }
+.dcn-policies-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 2px 4px 6px; }
+.dcn-policies-title { font-size: 12px; font-weight: 600; }
+.dcn-policies-hint { font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.dcn-policy { padding: 6px 8px; margin-bottom: 6px; border-radius: 8px; background: var(--dsw-alias-bg-layer-2, rgba(128, 128, 128, 0.08)); }
+.dcn-policy-title { display: block; color: inherit; font-size: 12.5px; line-height: 18px; font-weight: 600; text-decoration: none; }
+.dcn-policy-title:hover { text-decoration: underline; }
+.dcn-policy-meta { margin-top: 2px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; }
+.dcn-policy-gist { margin-top: 3px; font-size: 12px; line-height: 18px; }
+.dcn-policy-details { margin-top: 4px; }
+.dcn-policy-details summary { cursor: pointer; color: var(--dsw-alias-label-secondary); font-size: 11px; }
+.dcn-policy-points { margin: 4px 0 0; padding-left: 16px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
+.dcn-policy-points li { margin-bottom: 2px; }
 .dcn-item { display: block; padding: 7px 8px; border-radius: 8px; color: inherit; text-decoration: none; }
 .dcn-item:hover { background: var(--dsw-alias-bg-layer-2, rgba(128, 128, 128, 0.1)); }
 .dcn-item-title {
@@ -261,7 +282,9 @@ window.__ModuleLoader__.load({
       if (parsed === null || typeof parsed !== 'object' || !Array.isArray(parsed.items)) return null;
       return {
         items: parsed.items.slice(0, 300),
+        aiNews: Array.isArray(parsed.aiNews) ? parsed.aiNews : [],
         quotes: Array.isArray(parsed.quotes) ? parsed.quotes : [],
+        aiPolicies: Array.isArray(parsed.aiPolicies) ? parsed.aiPolicies : [],
         updatedAt: Number(parsed.updatedAt) || 0,
         stale: Boolean(parsed.stale),
       };
@@ -393,12 +416,52 @@ window.__ModuleLoader__.load({
       return when === '' ? String(item.source ?? '') : `${item.source} · ${when}`;
     }
 
+    /** Official AI/coal documents shown above the AI news list. */
+    function renderPolicies(policies, text) {
+      if (!Array.isArray(policies) || policies.length === 0) return null;
+      return h(
+        'div',
+        { className: 'dcn-policies' },
+        h(
+          'div',
+          { className: 'dcn-policies-head' },
+          h('span', { className: 'dcn-policies-title' }, text.aiPoliciesTitle),
+          h('span', { className: 'dcn-policies-hint' }, text.aiPoliciesHint),
+        ),
+        policies.map((policy) => h(
+          'div',
+          { key: policy.id, className: 'dcn-policy' },
+          h('a', {
+            className: 'dcn-policy-title',
+            href: policy.url,
+            target: '_blank',
+            rel: 'noreferrer noopener',
+            title: policy.title,
+          }, policy.title),
+          h('div', { className: 'dcn-policy-meta' },
+            [policy.issuer, policy.docNo, policy.date].filter(Boolean).join(' · ')),
+          h('div', { className: 'dcn-policy-gist' }, policy.gist),
+          Array.isArray(policy.points) && policy.points.length > 0
+            ? h(
+                'details',
+                { className: 'dcn-policy-details' },
+                h('summary', null, text.aiPolicyPoints),
+                h('ul', { className: 'dcn-policy-points' },
+                  policy.points.map((point, index) => h('li', { key: index }, point))),
+              )
+            : null,
+        )),
+      );
+    }
+
     function createPanel(ctx) {
       return function CoalNewsPanel() {
         const text = pickText();
         const [initial] = useState(readSnapshot);
         const [items, setItems] = useState(() => initial?.items ?? []);
+        const [aiNews, setAiNews] = useState(() => initial?.aiNews ?? []);
         const [quotes, setQuotes] = useState(() => initial?.quotes ?? []);
+        const [aiPolicies, setAiPolicies] = useState(() => initial?.aiPolicies ?? []);
         const [stale, setStale] = useState(() => initial?.stale ?? false);
         const [errors, setErrors] = useState([]);
         const [message, setMessage] = useState(null);
@@ -414,6 +477,8 @@ window.__ModuleLoader__.load({
 
         const quotesRef = useRef(quotes);
         quotesRef.current = quotes;
+        const aiNewsRef = useRef(aiNews);
+        aiNewsRef.current = aiNews;
         const itemsRef = useRef(items);
         itemsRef.current = items;
         const collapsedRef = useRef(collapsed);
@@ -440,16 +505,20 @@ window.__ModuleLoader__.load({
               await new Promise((resolve) => setTimeout(resolve, 2000));
               if (controller.signal.aborted) return;
             }
-            const [feed, quote] = await Promise.allSettled([
+            const [feed, quote, aiFeed] = await Promise.allSettled([
               rpc(ctx, 'feed', {}, controller.signal),
               rpc(ctx, 'quotes', {}, controller.signal),
+              rpc(ctx, 'feed', { categories: ['ai'], limit: 100 }, controller.signal),
             ]);
             if (controller.signal.aborted) return;
             const nextQuotes = quote.status === 'fulfilled' ? quote.value.quotes ?? [] : null;
+            const nextAiNews = aiFeed.status === 'fulfilled' ? aiFeed.value.items ?? null : null;
             if (nextQuotes !== null) setQuotes(nextQuotes);
+            if (nextAiNews !== null) setAiNews(nextAiNews);
             if (feed.status === 'fulfilled') {
               const value = feed.value;
               setItems(value.items ?? []);
+              if (Array.isArray(value.aiPolicies)) setAiPolicies(value.aiPolicies);
               setStale(Boolean(value.stale));
               setErrors(value.errors ?? []);
               setMessage(null);
@@ -459,7 +528,9 @@ window.__ModuleLoader__.load({
               setNow(stamp);
               writeJson(SNAPSHOT_KEY, {
                 items: value.items ?? [],
+                aiNews: nextAiNews ?? aiNewsRef.current,
                 quotes: nextQuotes ?? quotesRef.current,
+                aiPolicies: Array.isArray(value.aiPolicies) ? value.aiPolicies : [],
                 updatedAt: stamp,
                 stale: Boolean(value.stale),
               });
@@ -614,7 +685,11 @@ window.__ModuleLoader__.load({
           writeJson(POSITION_KEY, null);
         };
 
-        const visible = category === 'all' ? items : items.filter((item) => item.category === category);
+        const visible = category === 'ai'
+          ? aiNews
+          : category === 'all'
+            ? items
+            : items.filter((item) => item.category === category);
         const errorTitle = errors.map((entry) => `${entry.name}: ${entry.error}`).join('\n');
 
         const sectionProps = {
@@ -702,6 +777,20 @@ window.__ModuleLoader__.load({
           )),
         );
 
+        const newsNodes = visible.map((item) => h(
+          'a',
+          {
+            key: item.id,
+            className: 'dcn-item',
+            href: item.url,
+            target: '_blank',
+            rel: 'noreferrer noopener',
+            title: item.title,
+          },
+          h('div', { className: 'dcn-item-title' }, item.title),
+          h('div', { className: 'dcn-item-meta' }, itemMeta(item, now, text)),
+        ));
+
         let body;
         if (status === 'loading') {
           body = h('div', { className: 'dcn-state' }, text.loading);
@@ -712,26 +801,17 @@ window.__ModuleLoader__.load({
             h('div', null, message ?? text.error),
             h('button', { type: 'button', className: 'dcn-retry', onClick: () => void load() }, text.retry),
           );
-        } else if (visible.length === 0) {
-          body = h('div', { className: 'dcn-empty' }, text.empty);
-        } else {
+        } else if (category === 'ai') {
           body = h(
             'div',
             { className: 'dcn-list' },
-            visible.map((item) => h(
-              'a',
-              {
-                key: item.id,
-                className: 'dcn-item',
-                href: item.url,
-                target: '_blank',
-                rel: 'noreferrer noopener',
-                title: item.title,
-              },
-              h('div', { className: 'dcn-item-title' }, item.title),
-              h('div', { className: 'dcn-item-meta' }, itemMeta(item, now, text)),
-            )),
+            renderPolicies(aiPolicies, text),
+            visible.length === 0 ? h('div', { className: 'dcn-empty' }, text.aiNoNews) : newsNodes,
           );
+        } else if (visible.length === 0) {
+          body = h('div', { className: 'dcn-empty' }, text.empty);
+        } else {
+          body = h('div', { className: 'dcn-list' }, newsNodes);
         }
 
         const footer = h(
