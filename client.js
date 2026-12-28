@@ -216,6 +216,19 @@ window.__ModuleLoader__.load({
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.dcn-item-group { display: block; }
+.dcn-item-points {
+  margin: 0 8px 8px 8px;
+  padding: 5px 8px 5px 20px;
+  border-left: 2px solid rgba(232, 163, 61, 0.5);
+  border-radius: 0 6px 6px 0;
+  background: var(--dsw-alias-bg-layer-2, rgba(128, 128, 128, 0.06));
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+.dcn-item-points li { margin: 0 0 3px; }
+.dcn-item-points li:last-child { margin-bottom: 0; }
 .dcn-state, .dcn-empty {
   padding: 16px 12px;
   color: var(--dsw-alias-label-secondary);
@@ -777,19 +790,30 @@ window.__ModuleLoader__.load({
           )),
         );
 
-        const newsNodes = visible.map((item) => h(
-          'a',
-          {
-            key: item.id,
-            className: 'dcn-item',
-            href: item.url,
-            target: '_blank',
-            rel: 'noreferrer noopener',
-            title: item.title,
-          },
-          h('div', { className: 'dcn-item-title' }, item.title),
-          h('div', { className: 'dcn-item-meta' }, itemMeta(item, now, text)),
-        ));
+        const newsNodes = visible.map((item) => {
+          const points = Array.isArray(item.points) ? item.points : [];
+          const link = h(
+            'a',
+            {
+              key: points.length === 0 ? item.id : undefined,
+              className: 'dcn-item',
+              href: item.url,
+              target: '_blank',
+              rel: 'noreferrer noopener',
+              title: item.title,
+            },
+            h('div', { className: 'dcn-item-title' }, item.title),
+            h('div', { className: 'dcn-item-meta' }, itemMeta(item, now, text)),
+          );
+          if (points.length === 0) return link;
+          return h(
+            'div',
+            { key: item.id, className: 'dcn-item-group' },
+            link,
+            h('ul', { className: 'dcn-item-points' },
+              points.map((point, index) => h('li', { key: index }, point))),
+          );
+        });
 
         let body;
         if (status === 'loading') {

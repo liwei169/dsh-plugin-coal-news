@@ -104,6 +104,7 @@ export function createStore({ now = () => Date.now(), maxItems = 1200 } = {}) {
           publishedAt: row.publishedAt ?? null,
           fetchedAt: at,
           ...row.ai === true ? { ai: true } : {},
+          ...row.points !== undefined ? { points: row.points } : {},
         });
         added += 1;
       }
@@ -114,6 +115,19 @@ export function createStore({ now = () => Date.now(), maxItems = 1200 } = {}) {
       if (added > 0) lastIngestAt = state.lastOkAt;
       prune();
       return added;
+    },
+
+    /**
+     * Attach extracted key points to one stored item.
+     * @param id - item id (newsId of the url).
+     * @param points - key point excerpts; empty array marks "checked, none".
+     * @returns whether the item exists.
+     */
+    setPoints(id, points) {
+      const item = items.get(id);
+      if (item === undefined) return false;
+      item.points = Array.isArray(points) ? points : [];
+      return true;
     },
 
     /** Record one failed fetch, keeping the previously collected rows. */

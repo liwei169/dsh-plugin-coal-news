@@ -13,6 +13,7 @@ import { fetchText } from './src/http.js';
 import { parseListPage } from './src/parse.js';
 import { fetchQuotes } from './src/quotes.js';
 import { getAiPolicies } from './src/ai-policies.js';
+import { extractPoints } from './src/ai-points.js';
 import { hasAiEvidence, htmlToText } from './src/ai-scan.js';
 import { DEFAULT_MAX_AGE_DAYS, QUOTE_INTERVAL_MS, SOURCES } from './src/sources.js';
 
@@ -38,6 +39,9 @@ export function apply(ctx) {
   const timers = new Set();
   const inflight = new Map();
   const aiScanCache = new Map();
+  const aiPointsCache = new Map();
+  const aiPointsPending = new Set();
+  let aiPointsRunning = false;
   let quotesInflight = null;
   let disposed = false;
   let firstLoad;
@@ -57,6 +61,60 @@ export function apply(ctx) {
     } catch {
       return false;
     }
+  };
+
+  /**
+   * Key points for one AI-related article. Cached per URL; a failed fetch is
+   * not cached, so a later refresh can retry it.
+   */
+  const loadAiPoints = async (url, title) => {
+    if (aiPointsCache.has(url)) return aiPointsCache.get(url);
+    try {
+      const page = await fetchText(url, { timeoutMs: 9000 });
+      const points = extractPoints(page.text, { title });
+      if (aiPointsCache.size > 500) aiPointsCache.clear();
+      aiPointsCache.set(url, points);
+      return points;
+    } catch {
+      return null;
+    }
+  };
+
+  /**
+   * Fill `points` for AI feed items in the background. A few articles run at a
+   * time and it never blocks a source refresh; the panel's next poll reads the
+   * points from the store. Items that fail are retried by the next trigger.
+   */
+  const enrichAiPoints = () => {
+    if (aiPointsRunning || disposed) return;
+    aiPointsRunning = true;
+    void (async () => {
+      try {
+        const attempted = new Set();
+        for (;;) {
+          if (disposed) return;
+          const batch = store.feed({ categories: ['ai'], limit: 120 }).items
+            .filter((item) => item.points === undefined
+              && !aiPointsPending.has(item.url) && !attempted.has(item.url))
+            .slice(0, 4);
+          if (batch.length === 0) return;
+          for (const item of batch) {
+            attempted.add(item.url);
+            aiPointsPending.add(item.url);
+          }
+          await Promise.all(batch.map(async (item) => {
+            try {
+              const points = await loadAiPoints(item.url, item.title);
+              if (points !== null) store.setPoints(item.id, points);
+            } finally {
+              aiPointsPending.delete(item.url);
+            }
+          }));
+        }
+      } finally {
+        aiPointsRunning = false;
+      }
+    })();
   };
 
   const later = (fn, delay) => {
@@ -133,12 +191,14 @@ export function apply(ctx) {
           };
           await Promise.all(Array.from({ length: Math.min(3, queue.length) }, () => worker()));
         }
-        return store.ingest(definition.id, classified.map(({ row, category }) => ({
+        const added = store.ingest(definition.id, classified.map(({ row, category }) => ({
           ...row,
           source: definition.name,
           category,
           ...(category === 'ai' || aiFlagged.get(row.url) === true ? { ai: true } : {}),
         })));
+        enrichAiPoints();
+        return added;
       } catch (error) {
         store.fail(definition.id, describe(error));
         return 0;
